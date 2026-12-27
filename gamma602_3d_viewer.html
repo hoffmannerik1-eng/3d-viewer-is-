@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gamma 602 Silent Server – 3D Vorschau</title>
+<style>
+  html,body{margin:0;height:100%;background:#10131b;color:#eaf1ff;font-family:Arial,sans-serif}
+  #view{width:100%;height:100%;display:block}
+  .panel{position:fixed;top:14px;left:14px;max-width:330px;background:#171e2beF;border:1px solid #405578;border-radius:14px;padding:14px;box-shadow:0 8px 30px #0008}
+  h1{font-size:18px;margin:0 0 7px}p{font-size:13px;line-height:1.45;color:#c3d0e6;margin:6px 0 12px}
+  button{background:#263b5c;color:white;border:1px solid #6688bb;border-radius:8px;padding:9px 11px;margin:3px 4px 3px 0;cursor:pointer}
+  button:hover{background:#355785}.note{font-size:11px;color:#aab8cf;margin-top:8px}
+  #status{font-size:12px;color:#9fc6ff}
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div class="panel">
+  <h1>Bitaxe Gamma 602 – Silent Server</h1>
+  <p>Interaktive Konzeptansicht: Gehäuse, Klickdeckel, rückseitiger 40-mm-Lüfter, Miner-Platine und Akustikflächen.</p>
+  <button id="lid">Deckel öffnen/schließen</button>
+  <button id="foam">Akustikmaterial zeigen/ausblenden</button>
+  <button id="fan">Lüfter zeigen/ausblenden</button>
+  <button id="reset">Ansicht zurücksetzen</button>
+  <div id="status">Maus: drehen · Scrollen: zoomen · Rechts ziehen: verschieben</div>
+  <div class="note">Nur eine Design-Vorschau, keine maßhaltige oder druckfertige Konstruktion. Vor dem Druck Maße und Kühlung prüfen.</div>
+</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
+
+const canvas=document.querySelector('#view');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x10131b);
+scene.fog=new THREE.Fog(0x10131b,550,1200);
+const camera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,.1,2000);
+camera.position.set(260,220,300);
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.target.set(0,35,0);controls.enableDamping=true;
+scene.add(new THREE.HemisphereLight(0xbfd8ff,0x25202a,2));
+const key=new THREE.DirectionalLight(0xffffff,2.4);key.position.set(180,300,180);key.castShadow=true;scene.add(key);
+const rim=new THREE.PointLight(0x347cff,100,700);rim.position.set(-180,130,-180);scene.add(rim);
+const mat=(c,metal=0,rough=.5)=>new THREE.MeshStandardMaterial({color:c,metalness:metal,roughness:rough});
+const black=mat(0x202633,.65,.32), edge=mat(0x394252,.55,.35), dark=mat(0x080c13,.1,.8);
+const blue=mat(0x168cff,.25,.25), pcb=mat(0x174c3c,.15,.55), foamMat=mat(0x343b49,0,.95);
+function box(parent,w,h,d,x,y,z,m){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+const root=new THREE.Group();scene.add(root);
+// chassis 180 x 44 x 140 conceptual proportions, scaled for visualization
+box(root,180,8,140,0,4,0,black); // floor
+box(root,180,44,5,0,22,67.5,black);
+box(root,180,44,5,0,22,-67.5,black);
+box(root,5,44,130,-87.5,22,0,black);
+box(root,5,44,130,87.5,22,0,black);
+// front panel details
+box(root,176,35,2,0,23,70.5,edge);
+for(let x=-68;x<=68;x+=22) for(let y=13;y<=29;y+=8) {
+ const slot=box(root,15,2,1,x,y,72,dark);
+}
+// front button
+const btn=new THREE.Mesh(new THREE.CylinderGeometry(5,5,2,32),blue);btn.rotation.x=Math.PI/2;btn.position.set(65,23,72);root.add(btn);
+// rack ears
+for(const x of [-96,96]){box(root,10,42,7,x,22,68,edge);for(const y of [10,34]){const hole=new THREE.Mesh(new THREE.CylinderGeometry(2.4,2.4,8,20),dark);hole.rotation.x=Math.PI/2;hole.position.set(x,y,68);root.add(hole)}}
+// rear vent grille and fan ring
+const fanGroup=new THREE.Group();root.add(fanGroup);
+const ring=new THREE.Mesh(new THREE.TorusGeometry(18,2.5,10,40),edge);ring.position.set(0,23,-71);fanGroup.add(ring);
+const hub=new THREE.Mesh(new THREE.CylinderGeometry(5,5,3,24),edge);hub.rotation.x=Math.PI/2;hub.position.set(0,23,-71);fanGroup.add(hub);
+for(let i=0;i<7;i++){const a=i*Math.PI*2/7;const blade=box(fanGroup,3,22,1,Math.cos(a)*8,23+Math.sin(a)*8,-71,edge);blade.rotation.z=a+0.5;}
+for(let x=-25;x<=25;x+=10)box(root,3,2,1,x,23,-70,dark);
+// board + heatsink
+box(root,105,3,78,0,13,0,pcb);
+box(root,60,15,45,0,24,0,edge);
+for(let x=-25;x<=25;x+=8)box(root,2,20,43,x,34,0,edge);
+// miner top fan
+const minerFan=new THREE.Mesh(new THREE.TorusGeometry(12,1.8,8,32),dark);minerFan.position.set(0,39,0);root.add(minerFan);
+const minerHub=new THREE.Mesh(new THREE.CylinderGeometry(4,4,2,20),black);minerHub.position.set(0,39,0);root.add(minerHub);
+// acoustic pads on inner side walls, deliberately clear of board/air path
+const foamGroup=new THREE.Group();root.add(foamGroup);
+for(const side of [-1,1]){
+ const pad=box(foamGroup,2,25,90,side*82,24,0,foamMat);
+ for(let z=-38;z<=38;z+=13) for(let y=15;y<=32;y+=9) box(foamGroup,1.5,3,3,side*80.5,y,z,edge);
+}
+// lid separate group, hinge-like back edge, lift upward on toggle
+const lidGroup=new THREE.Group();scene.add(lidGroup);
+box(lidGroup,180,5,140,0,0,0,black);
+for(let x of [-60,-35,35,60]) box(lidGroup,5,2,30,x,-3,0,edge);
+for(let x of [-65,65])box(lidGroup,18,3,48,x,-4,0,edge);
+lidGroup.position.set(0,48,0);
+let opened=false,foamOn=true,fanOn=true;
+function setLid(){opened=!opened;lidGroup.position.y=opened?105:48;lidGroup.rotation.x=opened?-.12:0}
+document.querySelector('#lid').onclick=setLid;
+document.querySelector('#foam').onclick=()=>{foamOn=!foamOn;foamGroup.visible=foamOn};
+document.querySelector('#fan').onclick=()=>{fanOn=!fanOn;fanGroup.visible=fanOn};
+document.querySelector('#reset').onclick=()=>{camera.position.set(260,220,300);controls.target.set(0,35,0);controls.update()};
+const floor= new THREE.Mesh(new THREE.PlaneGeometry(1200,1200),mat(0x151a24,0,.9));floor.rotation.x=-Math.PI/2;floor.position.y=-1;floor.receiveShadow=true;scene.add(floor);
+function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera)}animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body></html>
